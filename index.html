@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>REASON: Retrospective Attribution via System 2 Reasoning for Sample-Efficient Online RL</title>
+  <meta name="description" content="REASON couples retrospective reasoning by a vision-language agent with residual reinforcement learning: the agent reviews finished episodes, and its attributions guide critic sampling and exploration.">
+  <meta property="og:title" content="REASON: Retrospective Attribution via System 2 Reasoning for Sample-Efficient Online RL">
+  <meta property="og:description" content="A reasoning agent reviews each finished episode; its attributions decide where the critic learns and where the robot explores. Rewards and the deployed policy stay untouched.">
+  <meta property="og:image" content="static/images/teaser.jpg">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>
+      <span class="name">REASON</span>
+      <span class="sub"><b>Re</b>trospective <b>A</b>ttribution via <b>S</b>ystem 2 reasoning<br>
+      for Sample-efficient <b>On</b>line reinforcement learning</span>
+    </h1>
+    <div class="authors">Anonymous Authors</div>
+    <div class="venue">Paper under review</div>
+    <div class="buttons">
+      <a class="btn" href="static/paper.pdf">
+        <svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6zM14 3.5V8h4.5z"/></svg>Paper</a>
+      <a class="btn" href="#videos">
+        <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Videos</a>
+      <span class="btn off" title="Released after review">
+        <svg viewBox="0 0 24 24"><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6z"/></svg>Code (after review)</span>
+    </div>
+  </div>
+</header>
+
+<section style="padding-top:8px">
+  <div class="wrap">
+    <figure>
+      <img src="static/images/teaser.jpg" alt="A person practising basketball free throws reflects on a miss and adjusts; a robot does the same with ring insertion." width="1896" height="830">
+      <figcaption class="narrow"><b>Retrospective reasoning for motor skill acquisition.</b> People refine motor skills by reflecting on
+        unsuccessful attempts, identifying the mistake that mattered, and adjusting the next attempt. REASON gives a robot the
+        same loop: a reasoning agent (System 2) reviews each finished episode, and reactive motor learning (System 1) acquires
+        the correction through reinforcement learning.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap narrow">
+    <h2>Abstract</h2>
+    <p class="abstract">Residual reinforcement learning (RL) enables the refinement of pretrained imitation policies through online
+      interactions. However, conventional residual RL relies on stochastic exploration and sparse task rewards to discover when
+      and how pretrained behaviors should be corrected, limiting its sample efficiency. Inspired by human motor skill
+      acquisition, we propose REASON, a framework that integrates deliberative retrospective reasoning (System 2) with reactive
+      residual motor learning (System 1). Following each episode, a multimodal reasoning agent identifies consequential decision
+      neighborhoods and infers counterfactual corrective directions. Through attribution-guided sampling, REASON concentrates
+      critic learning on consequential transitions, while prior-guided exploration distills retrospective corrections into a
+      state-conditioned exploration prior to guide subsequent interactions. Both mechanisms facilitate reward-driven motor
+      learning without introducing shaped rewards or explicit corrective supervision of the residual policy. Experiments on
+      simulated and real-world manipulation tasks demonstrate the effectiveness of REASON in refining pretrained motor skills,
+      improving success rates from 65% to 77% over conventional residual RL on simulated square insertion and achieving 70%
+      success on physical ring insertion after approximately 40k environment interactions. During deployment, REASON retains
+      only the pretrained imitation policy and learned residual actor, introducing no additional deliberative reasoning
+      overhead.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <h2>Reasoning between attempts, not during them</h2>
+    <div class="narrow">
+      <p class="lead">Residual RL has to find out <em>when</em> a pretrained policy goes wrong and <em>how</em> to correct it, from
+        random exploration and a sparse success signal. The decisive mistake often lasts a fraction of a second, so most of
+        what the robot collects and replays says nothing about it.</p>
+      <p>REASON splits the work between two systems. <span class="s1">System 1</span> is a frozen imitation policy (ACT) plus a
+        small learned residual that corrects its commands at every control step. <span class="s2">System 2</span> is a
+        vision-language agent that looks at each episode after it has ended and answers two questions: <em>when</em> were the
+        consequential decisions made, and, for a failure, <em>what should have been done differently?</em></p>
+    </div>
+    <figure>
+      <img src="static/images/system.jpg" alt="System diagram: System 1 executes with base policy plus residual; System 2 inspects the outcome, diagnoses the failure, attributes it in time and proposes a corrective direction." width="2000" height="894">
+      <figcaption class="narrow"><b>Reactive motor learning and retrospective reasoning.</b> After a failed ring insertion, System 2
+        inspects the outcome, diagnoses the failure (“ring misaligned, move right this time”), marks the steps where it was
+        decided, and gives a corrective direction. It sees only camera images and gripper readings: no object poses, contact
+        information or value estimates.</figcaption>
+    </figure>
+
+    <div class="cards">
+      <div class="card">
+        <span class="tag" style="color:#b45309">When &rarr; critic</span>
+        <h3>Attribution-guided sampling (AGS)</h3>
+        <p>The marked steps are replayed more often when training the critic. Sampling is redistributed <em>within</em> each
+          episode, so no episode gains or loses weight, and rewards and learning targets are unchanged. The actor still learns
+          from uniform replay.</p>
+      </div>
+      <div class="card">
+        <span class="tag" style="color:#15803d">How &rarr; exploration</span>
+        <h3>Prior-guided exploration (PGE)</h3>
+        <p>The agent's corrections are coarse directions (right, up, forward, clockwise), not motor commands. They are distilled
+          into a small state-conditioned prior that nudges exploration toward the corrective side in later episodes. The reward
+          then decides what the residual keeps.</p>
+      </div>
+    </div>
+
+    <figure>
+      <img src="static/images/mechanisms.jpg" alt="Diagram of attribution-guided sampling and prior-guided exploration." width="2000" height="700">
+      <figcaption class="narrow"><b>How the two outputs are used.</b> Top: attributed steps are drawn more often for the critic
+        batch; the actor batch stays uniform. Bottom: directional corrections train a state-conditioned prior, which adds a
+        guided perturbation to the next rollout on top of the base policy, the residual and ordinary exploration noise.</figcaption>
+    </figure>
+
+    <div class="narrow">
+      <h3>What System 2 never does</h3>
+      <p>It does not shape the reward, it does not supervise the residual actor, and it does not run at test time. The exploration
+        prior only changes which experience is collected during training. At deployment the robot runs the frozen base policy
+        and the learned residual, with no reasoning step in the control loop.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="review">
+  <div class="wrap">
+    <h2>A review, as System 2 gives it</h2>
+    <div class="grid2">
+      <figure class="clip">
+        <video controls muted loop playsinline preload="metadata" poster="static/images/poster_review.jpg">
+          <source src="static/videos/review.mp4" type="video/mp4">
+        </video>
+      </figure>
+      <div>
+        <p>A failed real-robot episode with the reviewer's proposal drawn in. The episode plays in the wrist, side and overhead
+          views and holds for three seconds on the step the reviewer marked as decisive.</p>
+        <p>Here the ring comes down beside the peg. The reviewer picks the overhead view, marks the approach before the descent,
+          and proposes a small shift toward the lower right of that image. The arrow in the wrist view is the same correction
+          after conversion to the gripper's frame.</p>
+        <p class="note" style="text-align:left">The proposal is never executed as shown. It becomes a training label for the
+          exploration prior and a marked interval for critic sampling.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <h2>Results</h2>
+    <div class="tasks">
+      <figure><img src="static/images/task_square.jpg" alt="Square: a Panda arm places a square nut on a peg in simulation."><figcaption>Square (simulation)</figcaption></figure>
+      <figure><img src="static/images/task_ring.jpg" alt="Ring: a Piper arm places a ring on a vertical peg."><figcaption>Ring insertion (real robot)</figcaption></figure>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><div class="num">65 <small>&rarr;</small> 77<small>%</small></div>
+        <div class="what">Square, 100k learning steps:<br>conventional residual RL vs. REASON</div></div>
+      <div class="stat"><div class="num">20 <small>vs</small> 8</div>
+        <div class="what">matched evaluation configurations where only REASON succeeds vs. only residual RL</div></div>
+      <div class="stat"><div class="num">29 <small>&rarr;</small> 70<small>%</small></div>
+        <div class="what">real ring insertion: base policy vs. REASON after about 40k interactions</div></div>
+    </div>
+
+    <div class="grid2" style="margin-top:26px">
+      <figure class="framed" style="margin:0">
+        <img src="static/images/results_square.png" alt="Bar chart of success on Square: ACT 69%, residual RL 65%, with AGS 74%, REASON 77%, REASON with the prior at test time 83%." width="1400" height="612">
+        <figcaption><b>Square (simulation).</b> Conventional residual RL ends below the base policy it starts from. Attribution-guided
+          sampling alone reaches 74%, and adding prior-guided exploration reaches 77%. Keeping the prior active at test time
+          gives 83%; the default deployment does not use it.</figcaption>
+      </figure>
+      <figure class="framed" style="margin:0">
+        <img src="static/images/results_real.png" alt="Bar chart of real-robot success: ACT 10 of 34, ACT plus PGE 19 of 50, REASON during training 22 of 47, REASON at evaluation 7 of 10." width="1400" height="591">
+        <figcaption><b>Ring insertion (real robot).</b> Successive phases of one run: the base policy alone, the base policy with
+          guided exploration, residual learning, and a final evaluation with reasoning and exploration switched off.</figcaption>
+      </figure>
+    </div>
+
+    <table>
+      <thead><tr><th>Method</th><th>Frozen ACT</th><th>Residual RL</th><th>AGS</th><th>PGE</th><th>Square success</th></tr></thead>
+      <tbody>
+        <tr><td>ACT</td><td>&#10003;</td><td>&ndash;</td><td>&ndash;</td><td>&ndash;</td><td>69%</td></tr>
+        <tr><td>Residual RL (ResFiT)</td><td>&#10003;</td><td>&#10003;</td><td>&ndash;</td><td>&ndash;</td><td>65%</td></tr>
+        <tr><td>REASON w/o PGE</td><td>&#10003;</td><td>&#10003;</td><td>&#10003;</td><td>&ndash;</td><td>74%</td></tr>
+        <tr class="ours"><td>REASON</td><td>&#10003;</td><td>&#10003;</td><td>&#10003;</td><td>&#10003;</td><td>77%</td></tr>
+      </tbody>
+    </table>
+    <p class="note">Success over 100 evaluation configurations, 100k learning steps, with the reasoning agent and the exploration
+      prior disabled at test time.</p>
+  </div>
+</section>
+
+<section class="band" id="videos">
+  <div class="wrap">
+    <h2>Videos</h2>
+
+    <h3>Ring insertion on the real robot</h3>
+    <p class="note" style="text-align:left">Side view and wrist view, played at 2&times;. The task is to seat the ring on the peg;
+      a few millimetres of error at the approach leave it resting on the rim.</p>
+
+    <div class="rowlabel"><span class="pill fail">Base policy</span> Pretrained ACT, before online learning</div>
+    <div class="grid3">
+      <figure class="clip"><video controls muted loop playsinline preload="metadata" poster="static/images/poster_real_act_1.jpg"><source src="static/videos/real_act_1.mp4" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/real_act_2.mp4#t=0.5" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/real_act_3.mp4#t=0.5" type="video/mp4"></video></figure>
+    </div>
+
+    <div class="rowlabel"><span class="pill ok">REASON</span> Base policy plus learned residual, after about 40k interactions; no reasoning or exploration at test time</div>
+    <div class="grid3">
+      <figure class="clip"><video controls muted loop playsinline preload="metadata" poster="static/images/poster_real_reason_1.jpg"><source src="static/videos/real_reason_1.mp4" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/real_reason_2.mp4#t=0.5" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/real_reason_3.mp4#t=0.5" type="video/mp4"></video></figure>
+    </div>
+
+    <h3 style="margin-top:34px">Square in simulation</h3>
+    <div class="rowlabel"><span class="pill ok">REASON</span> Four evaluation configurations on which the base policy fails</div>
+    <div class="grid4">
+      <figure class="clip"><video controls muted loop playsinline preload="metadata" poster="static/images/poster_sim_square_1.jpg"><source src="static/videos/sim_square_1.mp4" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/sim_square_2.mp4#t=0.5" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/sim_square_3.mp4#t=0.5" type="video/mp4"></video></figure>
+      <figure class="clip"><video controls muted loop playsinline preload="metadata"><source src="static/videos/sim_square_4.mp4#t=0.5" type="video/mp4"></video></figure>
+    </div>
+    <p class="note" style="margin-top:10px">Third-person view and wrist view: the two images the policy receives.</p>
+  </div>
+</section>
+
+<section id="bibtex">
+  <div class="wrap narrow">
+    <h2>BibTeX</h2>
+<pre>@article{anonymous2026reason,
+  title   = {REASON: Retrospective Attribution via System 2 Reasoning
+             for Sample-Efficient Online Reinforcement Learning},
+  author  = {Anonymous},
+  note    = {Under review},
+  year    = {2026}
+}</pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">This page accompanies an anonymous submission. Author information, code and data will be added after review.</div>
+</footer>
+
+</body>
+</html>
